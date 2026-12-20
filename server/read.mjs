@@ -36,6 +36,7 @@ export async function home(d, user, admin, env) {
     hits: hits.map(unpack),
     store,
     admin,
+    stage: env.STAGE_LOCK === "yes",
     mode: env.PG_MODE || "off",
     client: env.PG_MODE === "toss-test" ? env.TOSS_CLIENT : null,
     user: user

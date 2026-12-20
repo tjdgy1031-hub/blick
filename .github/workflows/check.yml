@@ -25,6 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:worker
+      - run: node ops/verify-stage.mjs
       - name: Prepare opted-in staging deployment
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.BLICK_STAGE == 'enabled'
         run: node ops/stage.mjs

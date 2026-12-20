@@ -1,5 +1,6 @@
 import {
   sqliteTable,
+  blob,
   text,
   integer,
   primaryKey,
@@ -158,4 +159,11 @@ export const requests = sqliteTable(
   "requests",
   { uid: s(), key: s(), fingerprint: s(), response: s(), created: n() },
   (t) => [primaryKey({ columns: [t.uid, t.key] })],
+);
+
+// Small chunks keep individual SQL statements within the D1 export/import limit.
+export const stageImages = sqliteTable(
+  "stage_images",
+  { id: s(), part: n(), data: blob({ mode: "buffer" }).notNull() },
+  (t) => [primaryKey({ columns: [t.id, t.part] })],
 );

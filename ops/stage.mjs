@@ -2,8 +2,8 @@ import fs from "node:fs";
 const id = process.env.STAGE_D1_ID,
   bucket = process.env.STAGE_BUCKET;
 if (
-  !/^[0-9a-f-]{36}$/.test(id || "") ||
-  !/^blick-stage-[a-z0-9-]+$/.test(bucket || "")
+  !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id || "") ||
+  (bucket && !/^blick-stage-[a-z0-9-]+$/.test(bucket))
 )
   throw Error("STAGE_D1_ID / STAGE_BUCKET 설정 확인");
 const file = "dist/server/wrangler.json";
@@ -24,9 +24,12 @@ const config = {
       migrations_dir: "../../drizzle",
     },
   ],
-  r2_buckets: [{ binding: "BUCKET", bucket_name: bucket }],
+  r2_buckets: bucket ? [{ binding: "BUCKET", bucket_name: bucket }] : [],
+  preview_urls: false,
   vars: {
     PG_MODE: process.env.STAGE_PG === "toss-test" ? "toss-test" : "mock",
+    STAGE_LOCK: "yes",
+    STAGE_IMAGES: "yes",
     SEED_EXAMPLES: "yes",
   },
   triggers: { crons: ["*/10 * * * *"] },

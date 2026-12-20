@@ -1,4 +1,4 @@
-# BLICK · 블릭 1.0.0 테스트 빌드
+# BLICK · 블릭 1.0.1 테스트 빌드
 
 별도 프로젝트에 구축한 회원형 랜덤팩 서비스입니다. 실제 결제, 영업, 발송을 위한 승인은 받지 않았습니다. 현재 코드에서 `live` 모드는 거부됩니다. 테스트에는 가상 아이디와 가상 배송지, 새 비밀번호를 사용하세요.
 
@@ -56,28 +56,41 @@ npm test
 npm run build
 npm run test:worker
 npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_glamorous_hawkeye.sql
+npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_stage_images.sql
 npm run dev
 ```
 
-마이그레이션 파일은 빈 로컬 DB에 한 번 적용합니다. 접속 주소는 dev 명령이 출력합니다. 로컬 관리자 지정은 먼저 가입한 뒤 아래 조회에서 본인 UUID를 찾아 .dev.vars의 ADMIN_UID에 지정하고 개발 서버를 재시작합니다. 이미 실행한 SQL을 수정하지 말고 스키마 변경 후 npm run db:generate로 새 마이그레이션을 생성하세요.
+마이그레이션 파일은 빈 로컬 DB에 파일명 순으로 한 번씩 적용합니다. 접속 주소는 dev 명령이 출력합니다. 로컬 관리자 지정은 먼저 가입한 뒤 아래 조회에서 본인 UUID를 찾아 .dev.vars의 ADMIN_UID에 지정하고 개발 서버를 재시작합니다. 이미 실행한 SQL을 수정하지 말고 스키마 변경 후 npm run db:generate로 새 마이그레이션을 생성하세요.
 
 ```bash
 npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --command "SELECT id,login FROM users"
 ```
 
-## GitHub에서 테스트 배포
+## Cloudflare에 GitHub 연결하기
 
-이 저장소는 블릭의 독립 배포용 소스입니다. 이전 비공개 테스트 사이트와 다른 데이터베이스를 사용합니다. 기존 사이트와 자동 동기화되지 않습니다. 저장소에는 결제 키와 회원 데이터가 없습니다.
+독립된 테스트 Worker입니다. 기존 사이트와 그 DB에는 연결하지 않습니다. 이 저장소를 다시 만들거나 bootstrap.ps1을 실행할 필요가 없습니다. **아래 두 배포 경로 중 하나만** 사용하세요.
 
-1. 수정은 별도 브랜치에서 작업한 뒤 PR로 검토합니다. GitHub에 이미 저장된 프로젝트이므로 새 저장소를 만드는 bootstrap.ps1을 실행할 필요가 없습니다.
-2. 본인 Cloudflare 계정에 테스트 D1 blick-stage, 비공개 R2 blick-stage-고유이름, 필요 시 별도 백업 버킷을 만듭니다. 운영용 DB, 버킷, 도메인, 키와 공유하지 마세요. 테스트 URL은 접근 제한을 걸고 실제 고객에게 배포하지 마세요. 외부 웹훅은 PG가 접근할 수 있는 별도 경로 설정이 필요합니다.
-3. GitHub 저장소 Settings → Secrets and variables → Actions에 Secrets로 CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID를 지정합니다. 테스트 리소스에 한정한 Workers 배포·D1 수정 권한을 사용하세요. Variables로 STAGE_D1_ID와 STAGE_BUCKET을 지정합니다. BLICK_STAGE를 enabled로 설정하면 main 브랜치 통과 건의 테스트 배포가 켜집니다. 활성화 전에는 검사만 수행합니다.
-4. 최초 배포 후 Cloudflare Worker 설정의 Secrets에 테스트용 ADDRESS_KEY를 등록합니다. 테스트 가입한 본인의 UUID를 D1 대시보드에서 조회한 뒤 ADMIN_UID에 넣습니다. PRIVATE_TRIAL 및 SITE_OWNER_MAIL은 별도 서버에 설정하지 않습니다. 임의 요청 헤더는 관리자 권한을 부여하지 않습니다. ALERT_URL은 선택한 오류 수신 서버의 HTTPS 주소입니다. 대상에는 오류 번호와 상태만 전송합니다.
-5. 이후 변경은 작업 브랜치 → PR → 자동 검사 → main 병합 → 임시 DB 테스트 및 빌드 → 스테이징 마이그레이션·배포 순입니다. 실판매 배포는 자동화하지 않았습니다. 코드 복구는 직전 정상 커밋을 revert하여 검사를 다시 거치고 DB는 호환되는 전진 마이그레이션으로 보정합니다.
+### Cloudflare Workers Builds로 시작하기
+
+1. [Cloudflare 대시보드](https://dash.cloudflare.com/)에서 Workers & Pages → Create application → GitHub 저장소 가져오기를 선택합니다. GitHub 설치 범위를 이 저장소 하나로 제한합니다. Cloudflare Pages가 아닌 Workers로 만듭니다.
+2. 이름은 `blick-stage`, 브랜치는 `main`, 루트는 기본값으로 둡니다. Build command에 `npm run verify:stage`, Deploy command에 `npm run deploy:stage`를 입력하고 다른 브랜치의 빌드와 미리보기 배포를 끕니다. 기존에 같은 이름의 Worker나 다른 용도의 DB가 있다면 중단하세요.
+3. 배포 토큰은 해당 계정에서 Workers 배포와 D1 편집이 가능해야 합니다. D1 인증 오류가 나면 [내 프로필의 API Tokens](https://dash.cloudflare.com/profile/api-tokens)에서 해당 Workers Builds 토큰만 Edit → Account → D1 → Edit로 보완하고 다시 빌드합니다. 토큰 값은 채팅, GitHub 파일, 일반 텍스트 변수에 넣지 마세요. [공식 빌드 설정](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+4. 검사가 통과하면 전용 D1 `blick-stage`를 찾거나 새로 생성하고 마이그레이션을 적용한 뒤 모의 결제로만 배포합니다. 최초 생성 시 테스트용 배송지 키를 Worker Secret으로 함께 등록합니다. 이후 배포에서 키를 재생성하지 않습니다. 최초 배포 중단 후 키가 없다면 배송 테스트 전에 ADDRESS_KEY를 아래 설명대로 직접 설정합니다. 자동 생성 키는 외부 백업이 없으므로 가상 주소만 사용하세요. 원격 복구 훈련용으로는 첫 배송 전에 직접 보관한 전용 키를 사용하세요.
+5. Worker → Settings → Variables and Secrets → Add에서 **Secret**으로 `STAGE_PASS`를 생성합니다. 공백 없는 영문, 숫자, 기호로 16~128자 무작위 암호를 사용하세요. 저장 후 배포합니다. 암호 등록 전에는 503으로 잠깁니다. 접속창의 사용자 이름은 `blick`이고 비밀번호는 방금 만든 값입니다. 이 암호로 관리자 권한은 생기지 않습니다. 사이트 안에서는 별도로 가입합니다. 정적 파일 자체는 비공개 자료를 담지 마세요.
+6. 가입 후 **이용 내역 → 테스트 회원번호 확인**에서 본인 UUID를 복사합니다. 같은 Worker에 Secret `ADMIN_UID`로 저장하고 다시 배포한 뒤 로그인 상태에서 /admin으로 이동합니다. PRIVATE_TRIAL 및 SITE_OWNER_MAIL을 설정하지 마세요. ALERT_URL은 선택한 오류 수신 서버의 HTTPS 주소입니다.
+7. 사진은 R2 없이 D1에 한 장 1.2MB, 전체 48MiB까지 저장됩니다. 지운 상품의 과거 사진도 한도에 포함합니다. R2가 필요해지면 비공개 버킷을 만든 뒤 빌드 변수 STAGE_BUCKET에 blick-stage-로 시작하는 버킷 이름을 넣습니다. 기존 D1 사진은 계속 읽을 수 있습니다.
+
+수정은 작업 브랜치 → PR 검토 → main 병합 → 테스트와 빌드 → 마이그레이션 및 배포 순입니다. GitHub Actions 검사와 Workers Builds 검사는 독립적으로 실행됩니다. 인증되지 않은 PR에 빌드 비밀값을 공개하지 마세요. 코드 복구는 정상 커밋으로 되돌리고 DB 변경은 호환되는 새 마이그레이션으로 보정합니다. Node.js 24 환경에서 `npm run verify:stage`로 로컬 검증이 가능합니다. Worker 원격 CPU와 D1 요청 한도는 별도로 확인해야 합니다.
+
+### GitHub Actions로만 배포하는 경우
+
+Workers Builds 연결을 끈 경우에만 사용합니다. 전용 테스트 D1 blick-stage를 직접 만듭니다. GitHub 저장소 Settings → Secrets and variables → Actions에 Secrets로 CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID를 지정합니다. 테스트 리소스에 한정한 Workers 배포·D1 수정 권한을 사용하세요. Variables로 STAGE_D1_ID 및 선택 사항인 STAGE_BUCKET을 지정합니다. BLICK_STAGE를 enabled로 설정하면 main 브랜치 통과 건의 테스트 배포가 켜집니다. 활성화 전에는 검사만 수행합니다.
+
+최초 배포 후 Worker Secrets에 위에서 생성 방법을 설명한 32바이트 테스트용 ADDRESS_KEY를 직접 등록합니다. 접속 및 관리자 설정은 위 5~6단계와 같습니다. 두 경로 모두 기존 키를 임의로 교체하면 이미 저장한 배송지를 읽지 못합니다.
 
 ## 결제·취소·복구
 
-기본은 모의 결제입니다. 실제 카드 청구가 없습니다. 테스트 전용 토스 결제창은 선택 사항입니다. 별도 테스트 DB에서 STAGE_PG=toss-test, Worker Secrets에 동일한 테스트 상점의 결제창용 TOSS_CLIENT와 TOSS_SECRET을 설정합니다. test_ck_ 및 test_sk_ 형식만 허용합니다. PG 상태 변경 콜백 주소는 해당 테스트 도메인의 /api/pg-hook 입니다. PG를 교체할 때는 payments.mjs의 confirm/get/cancel 및 account.jsx의 결제창 호출을 함께 구현하고 검증하세요.
+기본은 모의 결제입니다. 실제 카드 청구가 없습니다. 테스트 전용 토스 결제창은 선택 사항입니다. 별도 GitHub Actions 테스트 DB에서 STAGE_PG=toss-test, Worker Secrets에 동일한 테스트 상점의 결제창용 TOSS_CLIENT와 TOSS_SECRET을 설정합니다. test_ck_ 및 test_sk_ 형식만 허용합니다. 기본 접속 잠금은 외부 웹훅도 차단합니다. PG 연동 검증 전에 별도 콜백 접근 설정과 검증이 필요합니다. PG 상태 변경 콜백 주소는 해당 테스트 도메인의 /api/pg-hook 입니다. PG를 교체할 때는 payments.mjs의 confirm/get/cancel 및 account.jsx의 결제창 호출을 함께 구현하고 검증하세요.
 
 - 결제 직전 서버 주문을 생성합니다. PG 검증을 통과한 승인만 원장에 반영합니다. 웹훅 본문 상태를 신뢰하지 않고 주문번호로 재조회합니다. 실제 PG 인증·리다이렉트·웹훅 재전송은 아직 미검증입니다.
 - 승인 뒤 내부 저장 오류 시 이용 내역 → 결제 → 상태 재조회, 또는 관리자 → 결제에서 해당 주문을 재조회합니다. 관리자 실적의 대기 재조회는 8건씩 처리합니다. 별도 스테이징에서는 10분 간격으로 예약합니다. 현재 비공개 사이트에서는 수동 재조회입니다. 브라우저가 끊기면 같은 요청을 재전송하기 전에 내역에서 기존 주문을 조회하세요.

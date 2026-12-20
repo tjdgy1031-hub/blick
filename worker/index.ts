@@ -1,3 +1,4 @@
+import { stageAccess } from "../server/stage.mjs";
 import { api } from "../server/http.mjs";
 import { reconcile } from "../server/payments.mjs";
 import { database } from "../server/core.mjs";
@@ -9,11 +10,13 @@ const worker = {
   async scheduled(_: unknown, env: Cloudflare.Env) {
     await reconcile(database(env.DB), env);
   },
-  fetch(
+  async fetch(
     request: Request,
     env: Cloudflare.Env,
     ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>,
   ) {
+    const denied = await stageAccess(request, env);
+    if (denied) return denied;
     if (/^\/(api|media)\//.test(new URL(request.url).pathname))
       return api(request, env);
     let binding = ctx.props?.CONNECTORS;

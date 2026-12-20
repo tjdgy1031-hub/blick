@@ -515,6 +515,12 @@ export function HistoryPage({ d, rev, run, busy, open, refresh, fail }) {
         {d.user.login} · 충전금 {num(d.user.wallet.cash)}원 · 이벤트{" "}
         {num(d.user.wallet.event)} P · 상품 전환 {num(d.user.wallet.convert)} P
       </p>
+      {d.stage && (
+        <details>
+          <summary>테스트 회원번호 확인</summary>
+          <p style={{ overflowWrap: "anywhere", userSelect: "all" }}>{d.user.id}</p>
+        </details>
+      )}
       <div className="row wrap">
         {Object.entries(tabs).map(([k, v]) => (
           <button

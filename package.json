@@ -13,7 +13,9 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "test": "node --test tests/*.test.mjs",
-    "test:worker": "node tests/worker.mjs",
+    "test:worker": "node tests/worker.mjs && node tests/worker.mjs --stage",
+    "verify:stage": "npm test && npm run build && npm run test:worker && node ops/verify-stage.mjs",
+    "deploy:stage": "node ops/cloudflare.mjs",
     "build:stage": "node ops/stage.mjs"
   },
   "dependencies": {

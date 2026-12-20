@@ -1,3 +1,4 @@
+import { readMedia, writeMedia } from "./stage.mjs";
 import { check, str, uuid, json } from "./catalog.mjs";
 import {
   setup,
@@ -162,14 +163,14 @@ async function route(req, env) {
   if (url.pathname.startsWith("/media/")) {
     const id = url.pathname.slice(7);
     check(/^[a-f0-9-]{36}$/.test(id) && req.method === "GET");
-    const obj = await env.BUCKET.get(id);
+    const obj = await readMedia(env, id);
     check(obj, "사진이 없습니다.", 404);
-    return new Response(obj.body, {
+    return new Response(obj, {
       headers: {
         ...headers,
         "Content-Type": "image/png",
         "Content-Security-Policy": "default-src 'none'; sandbox",
-        "Cache-Control": "public,max-age=86400",
+        "Cache-Control": env.STAGE_LOCK === "yes" ? "private,no-store" : "public,max-age=86400",
       },
     });
   }
@@ -240,16 +241,14 @@ async function route(req, env) {
     const data = await body(req, 2000000);
     verifyPNG(data);
     const id = uuid();
-    await env.BUCKET.put(id, data, {
-      httpMetadata: { contentType: "image/png" },
-    });
-    await d.run(
+    const audit = d.sql(
       "insert into audit values(?,?,'upload',?,'{}',?)",
       uuid(),
       uid,
       id,
       Date.now(),
     );
+    await writeMedia(env, id, data, audit);
     return reply({ img: "/media/" + id });
   }
   check(path === "action", "잘못된 경로", 404);

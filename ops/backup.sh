@@ -3,7 +3,7 @@ set -eu
 umask 077
 : "${BACKUP_KEY:?Set a separate 32-byte base64 BACKUP_KEY}"
 : "${BACKUP_BUCKET:?Set a private R2 backup bucket}"
-test -n "${STAGE_BUCKET:-}" && test "$BACKUP_BUCKET" != "$STAGE_BUCKET"
+test "$BACKUP_BUCKET" != "${STAGE_BUCKET:-}"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
